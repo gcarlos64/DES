@@ -1,7 +1,7 @@
 .{
-    .name = .des,
-    .version = "0.1.0",
-    .fingerprint = 0x6119058af36e7514,
+    .name = .descrypt,
+    .version = "0.2.0",
+    .fingerprint = 0x59689783bb3b597a,
     .paths = .{
         "build.zig",
         "build.zig.zon",
@@ -10,8 +10,8 @@
 
     .dependencies = .{
         .args = .{
-            .url = "git+https://github.com/ikskuh/zig-args?ref=master#8ae26b44a884ff20dca98ee84c098e8f8e94902f",
-            .hash = "args-0.0.0-CiLiqojRAACGzDRO7A9dw7kWSchNk29caJZkXuMCb0Cn",
+            .url = "git+https://github.com/ikskuh/zig-args?ref=master#fae95c8350c8791752392cc24efa17b5b8b9275b",
+            .hash = "args-0.0.0-CiLiqrjgAAAJ1dlySoNHUhYpX1btAdDU2Rr4Ls61VTbO",
         },
     },
 }

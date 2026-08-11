@@ -4,7 +4,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const des = b.addModule("des", .{
+    const descrypt = b.addModule("descrypt", .{
         .root_source_file = b.path("src/des.zig"),
         .target = target,
     });
@@ -13,42 +13,33 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
     const args = args_pkg.module("args");
 
     const exe = b.addExecutable(.{
-        .name = "des",
+        .name = "descrypt",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
-	        .{ .name = "des", .module = des},
+                .{ .name = "descrypt", .module = descrypt },
+                .{ .name = "args", .module = args },
             },
         }),
     });
-
-    exe.root_module.addImport("des", des);
-    exe.root_module.addImport("args", args);
-
     b.installArtifact(exe);
 
-    const run_cmd = b.addRunArtifact(exe);
-    run_cmd.step.dependOn(b.getInstallStep());
-
+    const run_exe = b.addRunArtifact(exe);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_exe.step);
     if (b.args) |build_args| {
-        run_cmd.addArgs(build_args);
+        run_exe.addArgs(build_args);
     }
 
-    const run_step = b.step("run", "Run the app");
-    run_step.dependOn(&run_cmd.step);
-
     const tests = b.addTest(.{
-        .root_module = des,
+        .root_module = descrypt,
     });
-
     const tests_run = b.addRunArtifact(tests);
-
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&tests_run.step);
 }
