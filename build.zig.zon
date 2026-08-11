@@ -1,11 +1,11 @@
 .{
-    .name = .descrypt,
+    .name = .cryptdes,
     .version = "0.2.0",
-    .fingerprint = 0x59689783bb3b597a,
+    .fingerprint = 0xef4beea61895e4a2,
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "src/des.zig",
+        "src/cryptdes.zig",
     },
 
     .dependencies = .{

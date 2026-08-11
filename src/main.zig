@@ -1,28 +1,48 @@
 const std = @import("std");
 const args = @import("args");
-const descrypt = @import("descrypt");
+const cryptdes = @import("cryptdes");
 
 const Error = error{ WrongArgsNum, WrongKey, WrongIv, WrongHex, WrongInputFile, WrongOutputFile, WrongArg, FileWritingError };
 
 const Options = struct {
     decrypt: bool = false,
+    encrypt: bool = false,
+    mode: cryptdes.Mode = .CBC,
     key: []const u8 = undefined,
     iv: []const u8 = undefined,
     help: bool = false,
 
     pub const shorthands = .{
         .d = "decrypt",
+        .e = "encrypt",
+        .m = "mode",
         .k = "key",
         .i = "iv",
         .h = "help",
     };
 };
 
-fn printHelp() void {
-    std.log.info("[usage] descrypt [-d] -k <key:[8B/16B]> <input_file_path> <output_file_path>\n" ++
-        "   -d    : decrypt(default encrypt)\n" ++
-        "   -i    : iv (for CBC mode)\n" ++
-        "  --help : print this message", .{});
+fn printHelp(exe_name: [:0]const u8) void {
+    std.debug.print(
+        \\Usage: {s} [OPTIONS]... [IN_FILE] [OUT_FILE]
+        \\encrypts/decrypts files using DES cipher.
+        \\
+        \\Operation mode:
+        \\  -d, --decrypt      decrypt file (default)
+        \\  -e, --encrypt      encrypt file
+        \\  -m, --mode MODE    sets block cipher mode;
+        \\                     available modes: CBC (default)
+        \\
+        \\Parameters:
+        \\  -k, --key VALUE    the key (in hexadecimal) to be used;
+        \\                     must be 16 characters long
+        \\  -i, --iv VALUE     the initialization vector (IV) to be used for CBC mode;
+        \\                     must be 16 characters long
+        \\
+        \\Command info:
+        \\  -h, --help         prints this help message and exit
+        \\
+    , .{exe_name});
 }
 
 pub fn main(init: std.process.Init) !u8 {
@@ -33,16 +53,33 @@ pub fn main(init: std.process.Init) !u8 {
     defer options.deinit();
 
     if (options.options.help) {
-        printHelp();
+        printHelp(options.executable_name.?);
         return 0;
     }
 
-    if (options.options.key.len != 16) return Error.WrongKey;
-    if (options.options.iv.len != 16) return Error.WrongIv;
+    if (options.options.key.len != 16) {
+        std.log.err("key must be 16 characters long", .{});
+        return 1;
+    }
+    if (options.options.iv.len != 16) {
+        std.log.err("IV must be 16 characters long", .{});
+        return 1;
+    }
 
-    const key: u64 = try parseHex(options.options.key);
-    const iv: u64 = try parseHex(options.options.iv);
-    const action: descrypt.Cipher.Action = if (options.options.decrypt) .decrypt else .encrypt;
+    const key = parseHex(options.options.key) catch {
+        std.log.err("wrong hexadecimal character on key", .{});
+        return 1;
+    };
+    const iv = parseHex(options.options.iv) catch {
+        std.log.err("wrong hexadecimal character on IV", .{});
+        return 1;
+    };
+
+    if (options.options.decrypt and options.options.encrypt) {
+        std.log.err("only one mode (encrypt or decrypt) must be specified", .{});
+        return 1;
+    }
+    const action: cryptdes.Cipher.Action = if (options.options.encrypt) .encrypt else .decrypt;
 
     const src_filepath = options.positionals[0];
     const dst_filepath = options.positionals[1];
@@ -53,15 +90,20 @@ pub fn main(init: std.process.Init) !u8 {
     const dst = try gpa.alloc(u8, src.len);
     defer gpa.free(dst);
 
-    const cipher = try descrypt.Cipher.init(.{
+    const cipher = cryptdes.Cipher.init(.{
         .key = key,
-        .mode = .CBC,
+        .mode = options.options.mode,
         .iv = iv,
     });
 
     switch (action) {
-        .decrypt => try cipher.perform(.decrypt, dst, src),
-        .encrypt => try cipher.perform(.encrypt, dst, src),
+        inline else => |a| cipher.perform(a, dst, src) catch |err| switch (err) {
+            error.InvalidSrcLenght => {
+                std.log.err("the input file must be 8 bytes multiple sized", .{});
+                return 1;
+            },
+            else => return err,
+        },
     }
 
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = dst_filepath, .data = dst });
@@ -83,7 +125,6 @@ fn parseHex(str: []const u8) !u64 {
         } else if (char >= 'a' and char <= 'f') {
             offset = 'a' - 10;
         } else {
-            printHelp();
             return error.WrongHex;
         }
 

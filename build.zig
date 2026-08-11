@@ -4,8 +4,8 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const descrypt = b.addModule("descrypt", .{
-        .root_source_file = b.path("src/des.zig"),
+    const cryptdes = b.addModule("cryptdes", .{
+        .root_source_file = b.path("src/cryptdes.zig"),
         .target = target,
     });
 
@@ -16,13 +16,13 @@ pub fn build(b: *std.Build) void {
     const args = args_pkg.module("args");
 
     const exe = b.addExecutable(.{
-        .name = "descrypt",
+        .name = "cryptdes",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "descrypt", .module = descrypt },
+                .{ .name = "cryptdes", .module = cryptdes },
                 .{ .name = "args", .module = args },
             },
         }),
@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const tests = b.addTest(.{
-        .root_module = descrypt,
+        .root_module = cryptdes,
     });
     const tests_run = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run unit tests");

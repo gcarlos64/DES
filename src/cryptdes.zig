@@ -26,7 +26,7 @@ pub const Cipher = struct {
 
     pub const Action = enum { decrypt, encrypt };
 
-    pub fn init(descr: CipherDescr) !Cipher {
+    pub fn init(descr: CipherDescr) Cipher {
         const key = descr.key;
         const subkeys = generateSubkeys(descr.key);
         var inv_subkeys = subkeys;
