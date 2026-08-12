@@ -2,6 +2,9 @@ const std = @import("std");
 const args = @import("args");
 const cryptdes = @import("cryptdes");
 
+var read_buf: [4096]u8 = undefined;
+var write_buf: [4096]u8 = undefined;
+
 const Error = error{ WrongArgsNum, WrongKey, WrongIv, WrongHex, WrongInputFile, WrongOutputFile, WrongArg, FileWritingError };
 
 const Options = struct {
@@ -46,7 +49,6 @@ fn printHelp(exe_name: [:0]const u8) void {
 }
 
 pub fn main(init: std.process.Init) !u8 {
-    const gpa = init.gpa;
     const io = init.io;
 
     const options = args.parseForCurrentProcess(Options, init, .print) catch return 1;
@@ -84,11 +86,8 @@ pub fn main(init: std.process.Init) !u8 {
     const src_filepath = options.positionals[0];
     const dst_filepath = options.positionals[1];
 
-    const src = try std.Io.Dir.cwd().readFileAlloc(io, src_filepath, gpa, .limited(4096));
-    defer gpa.free(src);
-
-    const dst = try gpa.alloc(u8, src.len);
-    defer gpa.free(dst);
+    var src_reader = (try std.Io.Dir.cwd().openFile(io, src_filepath, .{})).reader(io, &read_buf);
+    var dst_writer = (try std.Io.Dir.cwd().createFile(io, dst_filepath, .{})).writer(io, &write_buf);
 
     const cipher = cryptdes.Cipher.init(.{
         .key = key,
@@ -97,7 +96,7 @@ pub fn main(init: std.process.Init) !u8 {
     });
 
     switch (action) {
-        inline else => |a| cipher.perform(a, dst, src) catch |err| switch (err) {
+        inline else => |a| cipher.perform(a, &src_reader.interface, &dst_writer.interface) catch |err| switch (err) {
             error.InvalidSrcLenght => {
                 std.log.err("the input file must be 8 bytes multiple sized", .{});
                 return 1;
@@ -105,8 +104,6 @@ pub fn main(init: std.process.Init) !u8 {
             else => return err,
         },
     }
-
-    try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = dst_filepath, .data = dst });
 
     return 0;
 }

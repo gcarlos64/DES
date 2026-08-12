@@ -1,9 +1,9 @@
 const std = @import("std");
+const Io = std.Io;
 const builtin = @import("builtin");
 
 const DesError = error{
     InvalidCipherDescription,
-    SrcDstSizeMismatch,
     InvalidSrcLenght,
 };
 
@@ -44,35 +44,43 @@ pub const Cipher = struct {
         };
     }
 
-    fn performCBC(self: *const Cipher, comptime action: Action, dst: []u8, src: []u8) !void {
-        const lenght = src.len / 8;
+    fn performCBC(self: *const Cipher, comptime action: Action, reader: *Io.Reader, writer: *Io.Writer) !void {
         const subkeys = if (action == .encrypt) self.subkeys else self.inv_subkeys;
         const iv = self.iv;
 
-        var i: usize = 0;
-        var last_block = Block{ .repr = iv.? };
+        var previous_block = Block{ .repr = iv.? };
         var block: Block = undefined;
         var result: Block = undefined;
-        while (i < lenght) : (i += 1) {
+
+        while (reader.take(8)) |block_bytes| {
+            block = Block.fromBytes(block_bytes[0..8].*);
+
             if (action == .encrypt) {
-                block = Block.fromBytes(src[8 * i ..][0..8].*);
-                result = block.xor(last_block).encode(&subkeys);
-                last_block = result;
+                result = block.xor(previous_block).encode(&subkeys);
+                previous_block = result;
             } else {
-                block = Block.fromBytes(src[8 * i ..][0..8].*);
-                result = block.encode(&subkeys).xor(last_block);
-                last_block = block;
+                result = block.encode(&subkeys).xor(previous_block);
+                previous_block = block;
             }
 
-            @memcpy(dst[8 * i ..][0..8], &result.toBytes());
+            try writer.writeAll(&result.toBytes());
+        } else |err| {
+            if (err != error.EndOfStream) {
+                return err;
+            }
+
+            if (reader.seek != reader.end) {
+                return DesError.InvalidSrcLenght;
+            }
         }
+
+        try writer.flush();
     }
 
-    pub fn perform(self: *const Cipher, comptime action: Action, dst: []u8, src: []u8) !void {
-        if (dst.len != src.len) return DesError.SrcDstSizeMismatch;
-        if (src.len % 8 != 0) return DesError.InvalidSrcLenght;
-
-        try self.performCBC(action, dst, src);
+    pub fn perform(self: *const Cipher, comptime action: Action, reader: *Io.Reader, writer: *Io.Writer) !void {
+        switch (self.mode) {
+            .CBC => try self.performCBC(action, reader, writer),
+        }
     }
 };
 
