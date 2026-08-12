@@ -5,8 +5,6 @@ const cryptdes = @import("cryptdes");
 var read_buf: [4096]u8 = undefined;
 var write_buf: [4096]u8 = undefined;
 
-const Error = error{ WrongArgsNum, WrongKey, WrongIv, WrongHex, WrongInputFile, WrongOutputFile, WrongArg, FileWritingError };
-
 const Options = struct {
     decrypt: bool = false,
     encrypt: bool = false,
