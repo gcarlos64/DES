@@ -281,7 +281,6 @@ const S_TABLES = [8][64]u4{ .{
     2,  1,  14, 7, 4,  10, 8,  13, 15, 12, 9,  0,  3,  5,  6,  11,
 } };
 
-// TESTS //
 test "Subkeys generation" {
     const key: u64 = 0x133457799BBCDFF1;
     const subkeys: [16]u48 = generateSubkeys(key);
@@ -323,26 +322,52 @@ test "Block encode" {
     try std.testing.expect(std.mem.eql(u8, &dst_bytes, &expected_dst_bytes));
 }
 
-test "CBC encryption/decryption" {
+test "CBC encryption" {
     const key: u64 = 0x133457799BBCDFF1;
     const iv: u64 = 0x0101010101010101;
 
-    const cipher = try Cipher.init(.{
+    const cipher: Cipher = .init(.{
         .key = key,
         .mode = .CBC,
         .iv = iv,
     });
 
     const plaintext: [16]u8 = .{ 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef } ** 2;
-    const ciphertext: [16]u8 = .{ 0xb7, 0x8d, 0x73, 0xc8, 0x4a, 0x4c, 0x2f, 0xc5, 0x78, 0xdb, 0x61, 0x6c, 0x4e, 0x3a, 0xe4, 0xbb };
+    var plaintext_r = std.Io.Reader.fixed(&plaintext);
 
-    var src: [16]u8 = plaintext;
-    var dst: [16]u8 = .{0} ** 16;
-    try cipher.perform(.encrypt, &dst, &src);
-    try std.testing.expect(std.mem.eql(u8, &dst, &ciphertext));
+    var ciphertext: [16]u8 = .{0} ** 16;
+    var ciphertext_w = std.Io.Writer.fixed(&ciphertext);
 
-    src = ciphertext;
-    dst = .{0} ** 16;
-    try cipher.perform(.decrypt, &dst, &src);
-    try std.testing.expect(std.mem.eql(u8, &dst, &plaintext));
+    try cipher.perform(.encrypt, &plaintext_r, &ciphertext_w);
+
+    const expected_ciphertext: [16]u8 = .{
+        0xb7, 0x8d, 0x73, 0xc8, 0x4a, 0x4c, 0x2f, 0xc5,
+        0x78, 0xdb, 0x61, 0x6c, 0x4e, 0x3a, 0xe4, 0xbb,
+    };
+    try std.testing.expect(std.mem.eql(u8, &ciphertext, &expected_ciphertext));
+}
+
+test "CBC decryption" {
+    const key: u64 = 0x133457799BBCDFF1;
+    const iv: u64 = 0x0101010101010101;
+
+    const cipher: Cipher = .init(.{
+        .key = key,
+        .mode = .CBC,
+        .iv = iv,
+    });
+
+    const ciphertext: [16]u8 = .{
+        0xb7, 0x8d, 0x73, 0xc8, 0x4a, 0x4c, 0x2f, 0xc5,
+        0x78, 0xdb, 0x61, 0x6c, 0x4e, 0x3a, 0xe4, 0xbb,
+    };
+    var ciphertext_r = std.Io.Reader.fixed(&ciphertext);
+
+    var plaintext: [16]u8 = .{0} ** 16;
+    var plaintext_w = std.Io.Writer.fixed(&plaintext);
+
+    try cipher.perform(.decrypt, &ciphertext_r, &plaintext_w);
+
+    const expected_plaintext: [16]u8 = .{ 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef } ** 2;
+    try std.testing.expect(std.mem.eql(u8, &plaintext, &expected_plaintext));
 }
