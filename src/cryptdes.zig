@@ -49,7 +49,7 @@ pub const Cipher = struct {
         };
     }
 
-    fn performCBC(self: *const Cipher, comptime action: Action, dst: []u8, src: []u8) !void {
+    fn performCBC(self: *const Cipher, comptime action: Action, dst: []u8, src: []const u8) !void {
         const lenght = src.len / 8;
         const subkeys = if (action == .encrypt) self.subkeys else self.inv_subkeys;
         const iv = self.iv;
@@ -73,7 +73,7 @@ pub const Cipher = struct {
         }
     }
 
-    pub fn perform(self: *const Cipher, comptime action: Action, dst: []u8, src: []u8) !void {
+    pub fn perform(self: *const Cipher, comptime action: Action, dst: []u8, src: []const u8) !void {
         if (dst.len != src.len) return DesError.SrcDstSizeMismatch;
         if (src.len % 8 != 0) return DesError.InvalidSrcLenght;
 
