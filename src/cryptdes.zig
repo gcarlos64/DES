@@ -2,9 +2,12 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const DesError = error{
-    InvalidCipherDescription,
     SrcDstSizeMismatch,
     InvalidSrcLenght,
+};
+
+const CipherError = error{
+    MissingIv,
 };
 
 pub const Mode = enum {
@@ -14,7 +17,7 @@ pub const Mode = enum {
 const CipherDescr = struct {
     key: u64,
     mode: Mode,
-    iv: ?u64 = undefined,
+    iv: ?u64 = null,
 };
 
 pub const Cipher = struct {
@@ -26,7 +29,7 @@ pub const Cipher = struct {
 
     pub const Action = enum { decrypt, encrypt };
 
-    pub fn init(descr: CipherDescr) Cipher {
+    pub fn init(descr: CipherDescr) CipherError!Cipher {
         const key = descr.key;
         const subkeys = generateSubkeys(descr.key);
         var inv_subkeys = subkeys;
@@ -34,6 +37,8 @@ pub const Cipher = struct {
 
         const mode = descr.mode;
         const iv = descr.iv;
+
+        if (mode == .CBC and iv == null) return CipherError.MissingIv;
 
         return Cipher{
             .key = key,
@@ -50,18 +55,18 @@ pub const Cipher = struct {
         const iv = self.iv;
 
         var i: usize = 0;
-        var last_block = Block{ .repr = iv.? };
+        var previous_block = Block{ .repr = iv.? };
         var block: Block = undefined;
         var result: Block = undefined;
         while (i < lenght) : (i += 1) {
+            block = Block.fromBytes(src[8 * i ..][0..8].*);
+
             if (action == .encrypt) {
-                block = Block.fromBytes(src[8 * i ..][0..8].*);
-                result = block.xor(last_block).encode(&subkeys);
-                last_block = result;
+                result = block.xor(previous_block).encode(&subkeys);
+                previous_block = result;
             } else {
-                block = Block.fromBytes(src[8 * i ..][0..8].*);
-                result = block.encode(&subkeys).xor(last_block);
-                last_block = block;
+                result = block.encode(&subkeys).xor(previous_block);
+                previous_block = block;
             }
 
             @memcpy(dst[8 * i ..][0..8], &result.toBytes());
@@ -273,7 +278,6 @@ const S_TABLES = [8][64]u4{ .{
     2,  1,  14, 7, 4,  10, 8,  13, 15, 12, 9,  0,  3,  5,  6,  11,
 } };
 
-// TESTS //
 test "Subkeys generation" {
     const key: u64 = 0x133457799BBCDFF1;
     const subkeys: [16]u48 = generateSubkeys(key);
@@ -319,14 +323,17 @@ test "CBC encryption/decryption" {
     const key: u64 = 0x133457799BBCDFF1;
     const iv: u64 = 0x0101010101010101;
 
-    const cipher = try Cipher.init(.{
+    const cipher = Cipher.init(.{
         .key = key,
         .mode = .CBC,
         .iv = iv,
-    });
+    }) catch unreachable;
 
     const plaintext: [16]u8 = .{ 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef } ** 2;
-    const ciphertext: [16]u8 = .{ 0xb7, 0x8d, 0x73, 0xc8, 0x4a, 0x4c, 0x2f, 0xc5, 0x78, 0xdb, 0x61, 0x6c, 0x4e, 0x3a, 0xe4, 0xbb };
+    const ciphertext: [16]u8 = .{
+        0xb7, 0x8d, 0x73, 0xc8, 0x4a, 0x4c, 0x2f, 0xc5,
+        0x78, 0xdb, 0x61, 0x6c, 0x4e, 0x3a, 0xe4, 0xbb,
+    };
 
     var src: [16]u8 = plaintext;
     var dst: [16]u8 = .{0} ** 16;

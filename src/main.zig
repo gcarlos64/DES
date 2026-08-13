@@ -92,7 +92,7 @@ pub fn main(init: std.process.Init) !u8 {
         .key = key,
         .mode = options.options.mode,
         .iv = iv,
-    });
+    }) catch unreachable;
 
     switch (action) {
         inline else => |a| cipher.perform(a, dst, src) catch |err| switch (err) {
