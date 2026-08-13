@@ -3,8 +3,11 @@ const Io = std.Io;
 const builtin = @import("builtin");
 
 const DesError = error{
-    InvalidCipherDescription,
-    InvalidSrcLenght,
+    InvalidSrcLength,
+};
+
+const CipherError = error{
+    MissingIv,
 };
 
 pub const Mode = enum {
@@ -14,7 +17,7 @@ pub const Mode = enum {
 const CipherDescr = struct {
     key: u64,
     mode: Mode,
-    iv: ?u64 = undefined,
+    iv: ?u64 = null,
 };
 
 pub const Cipher = struct {
@@ -26,7 +29,7 @@ pub const Cipher = struct {
 
     pub const Action = enum { decrypt, encrypt };
 
-    pub fn init(descr: CipherDescr) Cipher {
+    pub fn init(descr: CipherDescr) CipherError!Cipher {
         const key = descr.key;
         const subkeys = generateSubkeys(descr.key);
         var inv_subkeys = subkeys;
@@ -34,6 +37,8 @@ pub const Cipher = struct {
 
         const mode = descr.mode;
         const iv = descr.iv;
+
+        if (mode == .CBC and iv == null) return CipherError.MissingIv;
 
         return Cipher{
             .key = key,
@@ -70,7 +75,7 @@ pub const Cipher = struct {
             }
 
             if (reader.seek != reader.end) {
-                return DesError.InvalidSrcLenght;
+                return DesError.InvalidSrcLength;
             }
         }
 
@@ -326,11 +331,11 @@ test "CBC encryption" {
     const key: u64 = 0x133457799BBCDFF1;
     const iv: u64 = 0x0101010101010101;
 
-    const cipher: Cipher = .init(.{
+    const cipher = Cipher.init(.{
         .key = key,
         .mode = .CBC,
         .iv = iv,
-    });
+    }) catch unreachable;
 
     const plaintext: [16]u8 = .{ 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef } ** 2;
     var plaintext_r = std.Io.Reader.fixed(&plaintext);
@@ -351,11 +356,11 @@ test "CBC decryption" {
     const key: u64 = 0x133457799BBCDFF1;
     const iv: u64 = 0x0101010101010101;
 
-    const cipher: Cipher = .init(.{
+    const cipher = Cipher.init(.{
         .key = key,
         .mode = .CBC,
         .iv = iv,
-    });
+    }) catch unreachable;
 
     const ciphertext: [16]u8 = .{
         0xb7, 0x8d, 0x73, 0xc8, 0x4a, 0x4c, 0x2f, 0xc5,

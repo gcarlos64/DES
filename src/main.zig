@@ -91,11 +91,11 @@ pub fn main(init: std.process.Init) !u8 {
         .key = key,
         .mode = options.options.mode,
         .iv = iv,
-    });
+    }) catch unreachable;
 
     switch (action) {
         inline else => |a| cipher.perform(a, &src_reader.interface, &dst_writer.interface) catch |err| switch (err) {
-            error.InvalidSrcLenght => {
+            error.InvalidSrcLength => {
                 std.log.err("the input file must be 8 bytes multiple sized", .{});
                 return 1;
             },
