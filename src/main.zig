@@ -2,8 +2,6 @@ const std = @import("std");
 const args = @import("args");
 const cryptdes = @import("cryptdes");
 
-const Error = error{ WrongArgsNum, WrongKey, WrongIv, WrongHex, WrongInputFile, WrongOutputFile, WrongArg, FileWritingError };
-
 const Options = struct {
     decrypt: bool = false,
     encrypt: bool = false,
