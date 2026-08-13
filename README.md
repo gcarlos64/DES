@@ -1,5 +1,5 @@
 # CryptDES
-This is a library and CLI tool to encrypt and decrypt using DES cipher.
+This is a zig library and CLI tool to encrypt and decrypt using DES cipher.
 
 ## Library
 ### Usage
@@ -32,6 +32,8 @@ var ciphertext: [16]u8 = undefined;
 
 try cipher.perform(.encrypt, &ciphertext, &plaintext);
 ```
+### Zig version
+By now, the branch `main` tracks Zig `0.16.0`.
 
 ## CLI tool
 
